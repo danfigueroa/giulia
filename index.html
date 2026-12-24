@@ -110,7 +110,6 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .plano-b{display:flex;flex-direction:column;align-items:center;gap:14px}
 .link{padding:.4em .9em;border:0;border-radius:99px;background:#fff;text-decoration:underline;font-weight:800}
 .coracao{position:absolute;z-index:6;left:0;top:0;width:28px;height:28px;pointer-events:none;will-change:transform}
-.teste{position:absolute;z-index:9;top:0;left:0;margin:0;padding:3px 8px 0;border-radius:0 0 8px 0;background:var(--tinta);color:#fff;font-size:.72rem;pointer-events:none}
 
 @keyframes vagar{from{transform:translateX(-40px)}to{transform:translateX(60px)}}
 @keyframes balanco{from{transform:rotate(-1.5deg)}to{transform:rotate(2deg)}}
@@ -241,24 +240,22 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
       </div>
       <div id="etapa-fim" hidden>
         <p id="recado" class="recado" role="status"></p>
-        <div id="plano-b" class="plano-b" hidden>
-          <a id="zap" class="botao" target="_blank" rel="noopener noreferrer">Avisar pelo WhatsApp</a>
-          <button id="de-novo" class="link" type="button">Tentar de novo</button>
+        <div class="plano-b">
+          <a id="zap" class="botao" target="_blank" rel="noopener noreferrer">Contar no WhatsApp</a>
+          <button id="trocar" class="link" type="button">Trocar o dia</button>
         </div>
       </div>
     </div>
   </section>
   <div id="festa" aria-hidden="true"></div>
-  <p id="teste" class="teste" hidden>Modo de teste: nenhum aviso é enviado</p>
 </main>
 <noscript>Ative o JavaScript para abrir o convite.</noscript>
 <script>
 'use strict';
 /* ───── O que você pode mudar ───── */
 const CONFIG = {
-  // Endereço que recebe o aviso (FormSubmit). Vazio = nada é enviado.
-  // Use o código aleatório do FormSubmit, nunca seu e-mail: este arquivo fica público.
-  aviso: '',
+  // WhatsApp que recebe a resposta: país + DDD + número
+  whatsapp: '5573981358624',
   // Dias oferecidos (AAAA-MM-DD); 'outra' = opção "na outra semana"
   dias: ['2026-12-28', '2026-12-29', '2026-12-30', 'outra'],
 };
@@ -267,9 +264,7 @@ const FALAS = ['Ei, volta aqui!', 'Pega esse Não!', 'Quase peguei!', 'Esse Não
 const $ = id => document.getElementById(id);
 const palco = $('palco'), giu = $('giulia'), balao = $('balao'), sim = $('sim'), nao = $('nao'), titulo = $('titulo');
 const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const limita = (v, a, b) => Math.max(a, Math.min(b, v));
-const espera = ms => new Promise(r => setTimeout(r, ms));
 
 /* g = pés da Giulia (centro); n = centro do Não */
 const g = { x: 0, y: 0, tx: 0, ty: 0 }, n = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -418,7 +413,6 @@ sim.addEventListener('click', async () => {
   giu.classList.remove('oi', 'cansada', 'corre', 'vira'); giu.classList.add('feliz');
   nao.classList.remove('anda', 'medo');
   balao.classList.remove('on');
-  avisar('A Giulia disse SIM para o jantar! Agora ela está escolhendo o dia.');
   const fechada = await iris(true);
   palco.classList.add('noite'); $('mesa').hidden = false;
   document.querySelector('meta[name=theme-color]').content = '#2d1f66';
@@ -458,41 +452,27 @@ caixa.addEventListener('keydown', e => {
   b.focus(); b.click();
 });
 
-/* ───── Aviso ───── */
-async function avisar(mensagem) {
-  if (local) { console.info('[teste] aviso:', mensagem); await espera(500); return true; }
-  if (!CONFIG.aviso) return false;
-  try {
-    const r = await fetch(CONFIG.aviso, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ _subject: 'Resposta do convite de jantar', mensagem }), signal: AbortSignal.timeout(12000),
-    });
-    const j = await r.json();
-    return r.ok && String(j.success) === 'true';
-  } catch { return false; }
-}
-async function confirmar() {
+/* ───── Final ───── */
+function confirmar() {
   const outra = escolhido === 'outra', dia = nomeDia(escolhido);
-  $('etapa-dia').hidden = true; $('etapa-fim').hidden = false; $('plano-b').hidden = true;
-  $('recado').textContent = 'Anotando na agenda...';
-  const ok = await avisar(outra ? 'A Giulia topou o jantar, mas prefere na outra semana.' : `Jantar marcado! A Giulia escolheu ${dia}.`);
+  $('etapa-dia').hidden = true; $('etapa-fim').hidden = false;
   const [semana, resto] = (dia[0].toUpperCase() + dia.slice(1)).split(', ');
   titulo.innerHTML = `Combinado! <span class="junto">${semana}${resto ? ',' : ''}</span> <span class="junto">${resto || ''}</span>`;
-  if (ok) {
-    $('recado').textContent = `Já fiquei sabendo! Te chamo pra combinar ${outra ? 'o dia, ' : ''}a hora e o lugar.`;
-  } else {
-    $('recado').textContent = 'O aviso não chegou até mim. Me manda por aqui?';
-    $('zap').href = 'https://wa.me/?text=' + encodeURIComponent(`Topo o jantar! Pode ser ${dia}?`);
-    $('plano-b').hidden = false;
-  }
+  $('recado').textContent = 'Só falta me contar! A mensagem já está escrita, é só enviar.';
+  $('zap').href = `https://wa.me/${CONFIG.whatsapp}?text=` + encodeURIComponent(outra
+    ? 'Oi! Aceito o jantar 🥰 Mas pode ser na outra semana?'
+    : `Oi! Aceito o jantar 🥰 Pode ser ${dia}?`);
   giu.classList.add('feliz', 'de-oculos'); festa(34);
   setTimeout(() => giu.classList.remove('feliz'), 4200);
 }
 combinar.addEventListener('click', () => escolhido && confirmar());
-$('de-novo').addEventListener('click', confirmar);
+$('trocar').addEventListener('click', () => {
+  $('etapa-fim').hidden = true; $('etapa-dia').hidden = false;
+  titulo.textContent = 'Eba! Que dia fica bom pra você?';
+  caixa.querySelector('[aria-checked=true]').focus();
+});
 
 /* ───── Começo ───── */
-$('teste').hidden = !local;
 let tam;
 addEventListener('resize', () => { clearTimeout(tam); tam = setTimeout(medir, 80); });
 medir();
